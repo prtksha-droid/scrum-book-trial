@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Trial – Sprint Retrospective</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="app-header">
+      <div class="logo-row">
+        <span class="logo-icon">📘</span>
+        <div>
+          <div class="app-name">The Scrum Book – Trial</div>
+          <div class="app-tagline">Sprint Retrospective</div>
+        </div>
+      </div>
+    </header>
+
+    <div class="nav">
+      <a href="index.html">← Back to Trial Home</a>
+      <span>·</span>
+      <span>Sprint Retro Trial</span>
+    </div>
+
+    <div class="trial-banner">
+      Trial limit: <strong>1 retro generation</strong> per browser.
+    </div>
+
+    <div class="section-box">
+      <div class="section-title">Input</div>
+
+      <label>Project Name</label>
+      <input type="text" id="projectName" placeholder="e.g., Mobile Banking App" />
+
+      <label style="margin-top:8px;">Sprint Name</label>
+      <input type="text" id="sprintName" placeholder="e.g., Sprint 4 – Onboarding" />
+
+      <label style="margin-top:8px;">What happened this sprint?</label>
+      <textarea id="context" placeholder="Key events, blockers, changes, releases..."></textarea>
+
+      <button id="generateRetroBtn">Generate Trial Retro</button>
+      <div id="status" class="status"></div>
+    </div>
+
+    <div class="section-box">
+      <div class="section-title">Output (Preview Only)</div>
+      <div id="retroOutput" class="output-box"></div>
+    </div>
+  </div>
+
+  <footer class="app-footer">
+    Trial Sprint Retro · 1 run per browser
+  </footer>
+
+  <script>
+    const TRIAL_RETRO_LIMIT = 1;
+
+    const projectNameEl = document.getElementById("projectName");
+    const sprintNameEl = document.getElementById("sprintName");
+    const contextEl = document.getElementById("context");
+    const statusEl = document.getElementById("status");
+    const outputEl = document.getElementById("retroOutput");
+    const btn = document.getElementById("generateRetroBtn");
+
+    btn.addEventListener("click", async () => {
+      statusEl.textContent = "";
+      statusEl.className = "status";
+
+      const used = parseInt(localStorage.getItem("trial_retro_used") || "0", 10);
+      if (used >= TRIAL_RETRO_LIMIT) {
+        statusEl.textContent = "Trial limit reached for retrospectives on this browser.";
+        statusEl.classList.add("status--error");
+        return;
+      }
+
+      const projectName = projectNameEl.value.trim();
+      const sprintName = sprintNameEl.value.trim();
+      const contextText = contextEl.value.trim();
+
+      if (!contextText) {
+        statusEl.textContent = "Please describe what happened this sprint.";
+        statusEl.classList.add("status--error");
+        return;
+      }
+
+      btn.disabled = true;
+      statusEl.textContent = "Generating retrospective...";
+      try {
+        const res = await fetch("/api/trial/retro", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ projectName, sprintName, contextText })
+        });
+
+        if (!res.ok) {
+          throw new Error("Server error while generating retro.");
+        }
+
+        const data = await res.json();
+        outputEl.textContent = data.retroText || "(No content returned)";
+
+        const newUsed = used + 1;
+        localStorage.setItem("trial_retro_used", String(newUsed));
+        statusEl.textContent = `Retro generated. Trial usage: ${newUsed}/${TRIAL_RETRO_LIMIT}`;
+        statusEl.classList.add("status--success");
+      } catch (err) {
+        console.error(err);
+        statusEl.textContent = "Error: " + err.message;
+        statusEl.classList.add("status--error");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

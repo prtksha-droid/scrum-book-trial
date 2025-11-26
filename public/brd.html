@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Trial – BRD Generator</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="app-header">
+      <div class="logo-row">
+        <span class="logo-icon">📘</span>
+        <div>
+          <div class="app-name">The Scrum Book – Trial</div>
+          <div class="app-tagline">BRD Generator</div>
+        </div>
+      </div>
+    </header>
+
+    <div class="nav">
+      <a href="index.html">← Back to Trial Home</a>
+      <span>·</span>
+      <span>BRD Trial</span>
+    </div>
+
+    <div class="trial-banner">
+      Trial limit: <strong>1 BRD generation</strong> per browser.
+    </div>
+
+    <div class="section-box">
+      <div class="section-title">Input</div>
+
+      <label>Project Name</label>
+      <input type="text" id="projectName" placeholder="e.g., Customer 360 Portal" />
+
+      <label style="margin-top:8px;">Key Stakeholders</label>
+      <input type="text" id="stakeholders" placeholder="e.g., Marketing, Sales, IT" />
+
+      <label style="margin-top:8px;">High-level Requirements / Notes</label>
+      <textarea id="requirements" placeholder="Paste a few lines of context and requirements..."></textarea>
+
+      <button id="generateBrdBtn">Generate Trial BRD</button>
+      <div id="status" class="status"></div>
+    </div>
+
+    <div class="section-box">
+      <div class="section-title">Output (Preview Only)</div>
+      <div id="brdOutput" class="output-box"></div>
+    </div>
+  </div>
+
+  <footer class="app-footer">
+    Trial BRD · 1 run per browser
+  </footer>
+
+  <script>
+    const TRIAL_BRD_LIMIT = 1;
+
+    const projectNameEl = document.getElementById("projectName");
+    const stakeholdersEl = document.getElementById("stakeholders");
+    const requirementsEl = document.getElementById("requirements");
+    const statusEl = document.getElementById("status");
+    const outputEl = document.getElementById("brdOutput");
+    const btn = document.getElementById("generateBrdBtn");
+
+    btn.addEventListener("click", async () => {
+      statusEl.textContent = "";
+      statusEl.className = "status";
+
+      const used = parseInt(localStorage.getItem("trial_brd_used") || "0", 10);
+      if (used >= TRIAL_BRD_LIMIT) {
+        statusEl.textContent = "Trial limit reached for BRD generation on this browser.";
+        statusEl.classList.add("status--error");
+        return;
+      }
+
+      const projectName = projectNameEl.value.trim();
+      const stakeholders = stakeholdersEl.value.trim();
+      const requirementsText = requirementsEl.value.trim();
+
+      if (!requirementsText) {
+        statusEl.textContent = "Please enter some requirements or notes.";
+        statusEl.classList.add("status--error");
+        return;
+      }
+
+      btn.disabled = true;
+      statusEl.textContent = "Generating BRD...";
+      try {
+        const res = await fetch("/api/trial/brd", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ projectName, stakeholders, requirementsText })
+        });
+
+        if (!res.ok) {
+          throw new Error("Server error while generating BRD.");
+        }
+
+        const data = await res.json();
+        outputEl.textContent = data.brdText || "(No content returned)";
+
+        const newUsed = used + 1;
+        localStorage.setItem("trial_brd_used", String(newUsed));
+        statusEl.textContent = `BRD generated. Trial usage: ${newUsed}/${TRIAL_BRD_LIMIT}`;
+        statusEl.classList.add("status--success");
+      } catch (err) {
+        console.error(err);
+        statusEl.textContent = "Error: " + err.message;
+        statusEl.classList.add("status--error");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

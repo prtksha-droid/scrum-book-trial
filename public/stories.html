@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Trial – User Stories</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="app-header">
+      <div class="logo-row">
+        <span class="logo-icon">📘</span>
+        <div>
+          <div class="app-name">The Scrum Book – Trial</div>
+          <div class="app-tagline">User Stories Generator</div>
+        </div>
+      </div>
+    </header>
+
+    <div class="nav">
+      <a href="index.html">← Back to Trial Home</a>
+      <span>·</span>
+      <span>User Stories Trial</span>
+    </div>
+
+    <div class="trial-banner">
+      Trial limit: <strong>2 runs</strong> per browser. Each run creates up to 5 stories.
+    </div>
+
+    <div class="section-box">
+      <div class="section-title">Input</div>
+
+      <label>Project Name (optional)</label>
+      <input type="text" id="projectName" placeholder="e.g., Self-Service Portal" />
+
+      <label style="margin-top:8px;">Requirements / Notes</label>
+      <textarea id="requirements" placeholder="Paste a requirement description..."></textarea>
+
+      <button id="generateStoriesBtn">Generate Trial User Stories</button>
+      <div id="status" class="status"></div>
+    </div>
+
+    <div class="section-box">
+      <div class="section-title">Output (Preview Only)</div>
+      <div id="storiesOutput" class="output-box"></div>
+    </div>
+  </div>
+
+  <footer class="app-footer">
+    Trial User Stories · up to 2 runs per browser
+  </footer>
+
+  <script>
+    const TRIAL_STORIES_LIMIT = 2;
+
+    const projectNameEl = document.getElementById("projectName");
+    const requirementsEl = document.getElementById("requirements");
+    const statusEl = document.getElementById("status");
+    const outputEl = document.getElementById("storiesOutput");
+    const btn = document.getElementById("generateStoriesBtn");
+
+    btn.addEventListener("click", async () => {
+      statusEl.textContent = "";
+      statusEl.className = "status";
+
+      const used = parseInt(localStorage.getItem("trial_stories_used") || "0", 10);
+      if (used >= TRIAL_STORIES_LIMIT) {
+        statusEl.textContent = "Trial limit reached for user stories on this browser.";
+        statusEl.classList.add("status--error");
+        return;
+      }
+
+      const projectName = projectNameEl.value.trim();
+      const requirementsText = requirementsEl.value.trim();
+
+      if (!requirementsText) {
+        statusEl.textContent = "Please enter some requirements or notes.";
+        statusEl.classList.add("status--error");
+        return;
+      }
+
+      btn.disabled = true;
+      statusEl.textContent = "Generating user stories...";
+      try {
+        const res = await fetch("/api/trial/stories", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ projectName, requirementsText })
+        });
+
+        if (!res.ok) {
+          throw new Error("Server error while generating user stories.");
+        }
+
+        const data = await res.json();
+        outputEl.textContent = data.storiesText || "(No content returned)";
+
+        const newUsed = used + 1;
+        localStorage.setItem("trial_stories_used", String(newUsed));
+        statusEl.textContent = `User stories generated. Trial usage: ${newUsed}/${TRIAL_STORIES_LIMIT}`;
+        statusEl.classList.add("status--success");
+      } catch (err) {
+        console.error(err);
+        statusEl.textContent = "Error: " + err.message;
+        statusEl.classList.add("status--error");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
