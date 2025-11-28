@@ -25,7 +25,7 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
 // ---- Helper to call OpenAI safely ----
-async function callChatModel(prompt) {
+async function callChatModel(prompt, systemMessage = "") {
   const response = await openai.chat.completions.create({
     model: "gpt-4.1-mini",
     temperature: 0.4,
@@ -33,6 +33,7 @@ async function callChatModel(prompt) {
       {
         role: "system",
         content:
+          systemMessage ||
           "You are an assistant helping with agile project documentation. Keep outputs concise, clear and structured."
       },
       { role: "user", content: prompt }
@@ -149,6 +150,71 @@ Return plain text with clear section headings and bullet points.
   } catch (err) {
     console.error("Trial retro error:", err);
     res.status(500).json({ error: "Failed to generate sprint retrospective." });
+  }
+});
+
+// -------------------------
+// API: Trial Code Review
+// -------------------------
+app.post("/api/trial/code-review", async (req, res) => {
+  try {
+    const { language = "unknown", context = "general", code = "" } = req.body || {};
+
+    if (!code || code.trim().length < 10) {
+      return res.status(400).json({
+        error: "Please provide some code (at least 10 characters) to review."
+      });
+    }
+
+    const prompt = `
+Language: ${language}
+Context: ${context}
+
+Here is the code to review:
+
+\`\`\`
+${code}
+\`\`\`
+
+Perform a concise, structured code review with the following sections:
+
+1. Summary
+   - Briefly explain what this code appears to do (3–5 lines).
+
+2. Issues by Severity
+   - Critical Issues (if any)
+   - High Priority Issues
+   - Medium Priority Issues
+   - Low Priority / Minor Suggestions
+   For each item, include:
+   - What the issue is
+   - Why it matters
+   - How to fix or improve it
+
+3. Design & Readability
+   - Comments on structure, naming, modularity, duplication, readability.
+
+4. Performance & Security
+   - Any obvious performance concerns or security risks.
+
+5. Recommended Refactors
+   - Specific refactoring ideas (3–7 bullet points).
+
+6. Overall Score
+   - Give an overall score out of 10, with one line explaining the score.
+
+Return the review in clear markdown-style text (headings + bullet points).
+`;
+
+    const reviewText = await callChatModel(
+      prompt,
+      "You are a strict but constructive senior code reviewer. Be honest, specific, and actionable."
+    );
+
+    res.json({ review: reviewText });
+  } catch (err) {
+    console.error("Trial code review error:", err);
+    res.status(500).json({ error: "Failed to run code review." });
   }
 });
 
